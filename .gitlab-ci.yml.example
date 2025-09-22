@@ -1,0 +1,57 @@
+stages:
+  - install
+
+#  cache:
+#    key: "$CI_COMMIT_TAG"
+#    paths:
+#      - public/
+#      - node_modules/
+####### STAGING #######
+staging:
+  stage: install
+  script:
+    - echo "Dependencies installation for branch $CI_COMMIT_BRANCH"
+    - test -f /home/gitlab-runner/.pm2/logs/tappayadminfe-out.log && mv /home/gitlab-runner/.pm2/logs/tappayadminfe-out.log /home/gitlab-runner/.pm2/logs/tappayadminfe-out-$(date +%F-%H:%M).log
+    - test -f /home/gitlab-runner/.pm2/logs/tappayadminfe-error.log && mv /home/gitlab-runner/.pm2/logs/tappayadminfe-error.log /home/gitlab-runner/.pm2/logs/tappayadminfe-error-$(date +%F-%H:%M).log
+
+    - npm install
+    - echo "Building branch $CI_COMMIT_BRANCH"
+    # - export NODE_ENV=production
+
+    # - npm run build:staging
+    # - ls
+    # - echo "Deploying branch $CI_COMMIT_BRANCH"
+    # - rm -rf /data/www/*
+    # - scp -r ./dist/* /data/www
+
+    - echo "Get pm2 processes"
+    - pm2 status
+    - echo "Kill all tappayadminfe processes"
+    - >
+      if [ "$(pm2 id tappayadminfe)" != "[]" ]; then
+        pm2 stop tappayadminfe
+        pm2 delete tappayadminfe
+      fi
+    - echo "Empty all log files"
+    - pm2 flush
+    - export NODE_ENV=production
+    - export APP_HOST=$APP_HOST_STG
+    - export APP_HTTP_PORT=$APP_HTTP_PORT_STG
+    - export APP_HTTPS_PORT=$APP_HTTPS_PORT_STG
+    - export BUILD=$BUILD_STG
+    - export FLAVOR=$FLAVOR_STG
+    - export CLIENT_API_PROTOCOL=$CLIENT_API_PROTOCOL_STG
+    - export CLIENT_API_PORT=$CLIENT_API_PORT_STG
+    - export CLIENT_API_HOST=$CLIENT_API_HOST_STG
+    - export PUBLIC_URL=$PUBLIC_URL_STG
+
+    - echo "Deploying branch $CI_COMMIT_BRANCH"
+    - pm2 start npm --no-autorestart --name tappayadminfe -- run start:staging
+    - pm2 save --force
+
+  rules:
+    - if: '$CI_COMMIT_TAG == "Staging"'
+      when: on_success
+    - when: never
+  tags:
+    - Staging
